@@ -1,91 +1,147 @@
 # ShedGuard
 
-ShedGuard checks Python settings, container users and dependency locks. Its Git hooks scan the exact files being committed or pushed.
+ShedGuard checks Python projects for unsafe settings, container defaults and unpinned dependencies. It runs from the command line, in Git hooks or in CI.
 
-This checkout contains the 2.0 development version. [Migrating from Alacrity](MIGRATION.md)
+Suppose you stage `DEBUG = True`, fix it in your editor and forget to run `git add` again. A scan of the working directory passes. The commit still contains the bug.
 
-## First run
+```console
+$ shedguard scan --staged --builtin
+warn      medium   CTR002 Dockerfile:1 Pin base image by digest
+block     high     PY001 settings.py:1 Disable production debug mode
+2 findings, 1 blocking
+```
 
-Use Python 3.10+ and an isolated virtual environment. Install [Gitleaks](https://github.com/gitleaks/gitleaks) 8.24.2 or a compatible v8 binary on PATH for secret scanning.
+The pre-commit hook reads the Git index. You can keep editing without stashing your work.
+
+[Install](#install) · [Existing projects](#existing-projects) · [Git hooks](#git-hooks) · [Migrating from Alacrity](MIGRATION.md)
+
+## Install
+
+ShedGuard runs on Python 3.10 or newer. For the container example below, use Python 3.12 on Linux. From the root of this checkout, create a separate environment for the verifier.
 
 ```sh
-python -m pip install -e ".[scan,test]" uv
-shedguard init payments-api --template fastapi --dry-run
-shedguard init payments-api --template fastapi
-cd payments-api
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[scan]" uv
+```
+
+In PowerShell, activate with `.venv\Scripts\Activate.ps1`. The `scan` extra installs [Bandit](https://bandit.readthedocs.io/) and [pip-audit](https://github.com/pypa/pip-audit). Install [Gitleaks](https://github.com/gitleaks/gitleaks) separately and put it on your `PATH`. The hooks have been tested with Gitleaks 8.24.2.
+
+For a first look, `shedguard scan --builtin` works without any of the three scanners.
+
+## Try it on a new service
+
+```sh
+shedguard init weather-api --template fastapi
+cd weather-api
 shedguard scan --builtin
 ```
 
-The first scan deliberately flags the missing dependency lock. Generate it for the deployment platform (the sample image uses Linux and Python 3.12).
+Expect one warning and one blocking finding. The starter uses a tagged Python image, and there’s no dependency lock yet. Resolve the dependencies on the target platform.
 
 ```sh
 uv pip compile requirements.in --generate-hashes --no-annotate --no-header -o requirements.lock
-shedguard verify
-shedguard sbom > inventory.cdx.json
+shedguard scan --builtin
 ```
 
-| Starter | Entry point | Contract |
-| --- | --- | --- |
-| fastapi | `uvicorn service:app` | GET /healthz, no interactive docs |
-| django | `gunicorn service:application` | Set DJANGO_SECRET_KEY and SERVICE_HOST. Supply HTTPS at the WSGI boundary. |
-| cli | `python service.py NAME` | Typed command argument |
-| worker | `python service.py` | One validated JSON job per line, e.g. `{"job_id":"batch-42"}` |
+That clears `DEP001`. The image warning remains until you pin the base image by digest. The default policy blocks high and critical findings.
 
-Keep the verifier in its own environment. To run the app, use a separate venv and install `python -m pip install --require-hashes --no-deps -r requirements.lock` followed by `python -m pip check`. The Dockerfile uses a numeric non-root user and an allowlisted context. Replace the base image tag with an approved digest before deployment.
+<details>
+<summary>Reproduce the staged change above</summary>
 
-## Interactive package wizard
-
-Run `shedguard my_package` for a library with setup.py, an import test and optional license, Git, virtual environment and Sphinx documentation. This command creates a package without a service policy. Use `init` for the application starters above.
-
-## Adopt an existing repository
+Run these commands in the new `weather-api` directory, before changing the Dockerfile. No commit is needed.
 
 ```sh
-shedguard adopt
+git init
+printf 'DEBUG = True\n' > settings.py
+git add .
+printf 'DEBUG = False\n' > settings.py
+shedguard scan --builtin
+shedguard scan --staged --builtin
+```
+
+Compare `git diff` with `git diff --cached`. Stage the fix with `git add settings.py` and rerun the second scan.
+
+</details>
+
+### Other starters
+
+| `--template` | Entry point | What you get |
+| --- | --- | --- |
+| `fastapi` | `uvicorn service:app` | A health endpoint at `/healthz` with interactive docs disabled |
+| `django` | `gunicorn service:application` | HTTPS redirect and explicit hosts. Set `SERVICE_HOST` and `DJANGO_SECRET_KEY` and supply HTTPS at the WSGI boundary. |
+| `cli` | `python service.py NAME` | A Typer command with one positional argument |
+| `worker` | `python service.py` | A worker that reads one JSON object per line, such as `{"job_id":"batch-42"}` |
+
+Use a separate environment for the generated app. Install the lock with `python -m pip install --require-hashes --no-deps -r requirements.lock`, then run `python -m pip check`. ShedGuard checks the lock’s format. Pip verifies the downloaded files.
+
+For a Python library, `shedguard my_package` opens the original interactive wizard. It creates a package and an import test, with optional Git, license, virtual environment and Sphinx setup.
+
+## Existing projects
+
+Run `shedguard adopt` at the repository root. It writes a new `shedguard.toml` and leaves application files alone. Review the defaults before enabling hooks.
+
+```toml
+[security]
+profile = "production"
+fail_on = "high"
+bandit = true
+gitleaks = true
+pip_audit = true
+require_lock = true
+require_non_root = true
+```
+
+For a project without a Dockerfile, set `require_non_root = false`. If you use a different lock format, set both `require_lock` and `pip_audit` to `false`. The supported format is `requirements.lock` with exact versions and SHA-256 hashes.
+
+## Git hooks
+
+```sh
 shedguard scan --offline
 shedguard hooks install
-shedguard verify --format sarif > security.sarif
-shedguard hooks uninstall
 ```
 
-Adoption writes only a new `shedguard.toml`. Existing files and custom hooks are preserved.
-Use the generated policy as a starting point. Set both `require_lock` and `pip_audit` to false for a project without a supported lock. Use `require_non_root = false` for a project without a container.
+| When | Files checked | Checks |
+| --- | --- | --- |
+| Before commit | The complete Git index, including partially staged changes | Built-in rules, Bandit and Gitleaks |
+| Before push | The tree at each outgoing ref tip | Configured checks and baseline comparison |
+| `shedguard verify` | Working directory | Same policy as pre-push |
 
-```mermaid
-flowchart LR
-  A[Working tree] --> D[Policy checks]
-  B[Commit index] --> D
-  C[Outgoing ref tips] --> D
-  D --> E[Bandit + Gitleaks]
-  E --> F[Online dependency audit]
-  F --> G[Report and exit status]
-```
+The hooks use the Python interpreter that installed them. Run `shedguard hooks uninstall` from that environment before moving it. ShedGuard won’t overwrite custom hooks.
 
-| Command | Scope |
+**Network access.** The dependency audit queries PyPI using package names and versions. Use `scan --offline` to skip that lookup or `scan --builtin` to run only the local rules. The pre-push check covers each tip, so it won’t catch a secret added and removed between two commits.
+
+## Reviewing findings
+
+| Command | Output |
 | --- | --- |
-| `scan --builtin` | Local AST, Dockerfile, sensitive filenames and hash-lock syntax |
-| `scan --staged --offline` | Commit hook. Exact index snapshot, Bandit and Gitleaks, no advisory lookup |
-| `verify` | Configured checks with reviewed baseline. Pre-push reads each outgoing tip, including partial branches |
-| `report --format json` | Full findings without baseline acceptance. Also supports text and SARIF |
-| `audit docker` / `audit dependencies` | Focused container checks or online dependency audit |
-| `sbom` | CycloneDX 1.5 inventory of locked artifacts, not a runtime inventory |
+| `shedguard report --format json` | Findings and fingerprints before baseline comparison |
+| `shedguard audit docker` | Container checks only |
+| `shedguard audit dependencies` | Advisory lookup for the locked packages |
+| `shedguard sbom` | CycloneDX 1.5 inventory of the lock |
+| `shedguard verify --format sarif` | SARIF report with each finding’s policy status |
 
-**Exit codes** — 0 passed the selected policy, 1 blocking findings, 2 incomplete verification or invalid input. The default threshold is high. Advisory queries expose package names and versions to PyPI. No application source is required by the advisory service.
+**Exit codes** are `0` for a pass, `1` for blocking findings and `2` for invalid input or an incomplete check.
 
-### Reviewing drift
+### Introducing a baseline
 
-Use `shedguard baseline create` only on a trusted, reviewed checkout. The command records fingerprints including occurrence counts and refuses to overwrite an existing baseline. Review all findings first. A duplicate of an accepted finding blocks again. Critical findings cannot be waived. Run `scan` for a fresh view of all debt. An exception is scoped to a fingerprint and expires after the given day.
+On a reviewed checkout, run `shedguard baseline create`. Inspect `.shedguard-baseline.json` before committing it. The baseline counts occurrences. If you accept one finding and a second copy appears, `verify` still flags the extra copy. Use `scan` to see the full list again.
+
+For a temporary exception, copy the fingerprint from a JSON report and add an entry to `shedguard.toml`.
 
 ```toml
 [[exception]]
-fingerprint = "<replace with the 64-character fingerprint from a JSON report>"
-reason = "Temporary compatibility exception, issue 123"
+fingerprint = "<64-character fingerprint>"
+reason = "Remove when the legacy worker is retired, issue 123"
 expires = "2027-01-31"
 ```
 
-Protect changes to policy, exceptions, workflow, scanner configuration and baseline through required independent review. Hooks can be bypassed. Use a required CI check with trusted configuration. The generated workflow needs a reviewed wheel URL and SHA-256 repository variable, see the generated README. No release is published automatically.
+An expired exception stops verification until you remove or renew it. Critical findings cannot be waived.
 
-### Boundaries
+### CI and limits
 
-Checks cover literal settings, common Dockerfile forms and exact requirements pins with SHA-256 hashes. They do not prove runtime security, verify the deployed image, or support every requirements directive. Pip enforces hashes at installation. Local scans omit virtual environments, tool caches and Git metadata. Snapshot verification rejects symlinks and submodules. Run on trusted repositories with trusted scanner binaries. Large repositories incur temporary disk and Git object read costs.
+Protect the policy, baseline and workflow with independent review. Local hooks can be skipped. The generated GitHub Actions workflow expects `POLICY_WHEEL_URL` and `POLICY_WHEEL_SHA256` for a reviewed build of ShedGuard.
 
-[Contributor instructions](AGENTS.md) · [Bandit](https://bandit.readthedocs.io/) · [pip-audit](https://github.com/pypa/pip-audit)
+Built-in rules inspect literal Python settings and common Dockerfile instructions. A service can still override those settings at runtime. Git snapshots reject symlinks and submodules. Scans need temporary disk space for a copy of the project.
+
+[Rules](shedguard/checks.py) · [Git snapshots](shedguard/snapshot.py) · [Contributing](AGENTS.md) · [MIT license](LICENSE)
