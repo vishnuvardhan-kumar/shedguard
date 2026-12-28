@@ -2,11 +2,11 @@
 
 import os
 import re
-import shutil
 import tempfile
 from pathlib import Path
 
 from .checks import POLICY
+from .version import __version__
 
 APPS = {
     "fastapi": (
@@ -121,7 +121,7 @@ jobs:
         run: |
           set -eu
           test -n "$WHEEL" && test -n "$SHA" || exit 2
-          wheel="$RUNNER_TEMP/shedguard-2.0.0.dev0-py3-none-any.whl"
+          wheel="$RUNNER_TEMP/shedguard-{version}-py3-none-any.whl"
           curl -fsSL --proto '=https' "$WHEEL" -o "$wheel"
           echo "$SHA  $wheel" | sha256sum -c -
           python -m pip install "$wheel" bandit pip-audit
@@ -147,6 +147,12 @@ def generate(name, template, dry):
     if os.path.lexists(name):
         raise FileExistsError(name)
     code, deps, *command = APPS[template]
+    runtime = {
+        "fastapi": "Terminate TLS at a trusted ingress. Probe GET /healthz.",
+        "django": "Set SERVICE_HOST and DJANGO_SECRET_KEY. Supply a secure WSGI request scheme.",
+        "worker": 'Send one JSON job per line on stdin, for example {"job_id":"batch-1"}.',
+        "cli": "Pass a name as the first command argument.",
+    }
     files = {
         "service.py": code,
         "requirements.in": deps + "\n",
@@ -154,7 +160,7 @@ def generate(name, template, dry):
         "Dockerfile": DOCKER + json.dumps(command) + "\n",
         ".dockerignore": "*\n!service.py\n!requirements.lock\n",
         ".gitignore": ".env*\n.venv/\n__pycache__/\n*.pyc\n",
-        ".github/workflows/security.yml": WORKFLOW,
+        ".github/workflows/security.yml": WORKFLOW.replace("{version}", __version__),
         "README.md": f"""# {name}
 
 Generate a platform-specific hash lock in Linux with Python 3.12 and uv.
@@ -163,8 +169,8 @@ Generate a platform-specific hash lock in Linux with Python 3.12 and uv.
     shedguard verify
     docker build -t {name.lower()} .
 
-Pin the base image digest before release. Terminate TLS at a trusted ingress.
-Django requires SERVICE_HOST and DJANGO_SECRET_KEY plus a secure WSGI request scheme.
+{runtime[template]}
+Pin the base image digest before release.
 Keep credentials outside the build context. Review shedguard.toml and the workflow.
 Configure POLICY_WHEEL_URL and POLICY_WHEEL_SHA256 with your approved verifier build.
 """,
@@ -172,13 +178,16 @@ Configure POLICY_WHEEL_URL and POLICY_WHEEL_SHA256 with your approved verifier b
     if dry:
         print("\n".join(sorted(files)))
         return
-    staging = Path(tempfile.mkdtemp(dir="."))
-    try:
+    write_project(name, files)
+
+
+def write_project(name, files):
+    with tempfile.TemporaryDirectory(dir=".") as tmp:
+        staging = Path(tmp) / name
         for path, text in files.items():
             dest = staging / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(text, encoding="utf8")
+        if os.path.lexists(name):
+            raise FileExistsError(name)
         staging.rename(name)
-    finally:
-        if staging.exists():
-            shutil.rmtree(staging)

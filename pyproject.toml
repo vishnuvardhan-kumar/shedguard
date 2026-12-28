@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shedguard"
-version = "2.0.0.dev0"
+dynamic = ["version"]
 description = "Bootstrap and verify security policies for Python services"
 readme = "README.md"
 license = "MIT"
@@ -21,11 +21,14 @@ shedguard = "shedguard.cli:main"
 [tool.setuptools]
 packages = ["shedguard", "shedguard.starters"]
 
+[tool.setuptools.dynamic]
+version = {attr = "shedguard.version.__version__"}
+
 [tool.setuptools.package-data]
-shedguard = ["starters/*", "persist.ini"]
+shedguard = ["starters/*_LICENSE", "starters/gitignore.txt"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "shedguard/tests"]
+testpaths = ["tests"]
 
 [tool.ruff.lint]
 select = ["F", "I", "E9", "B023"]

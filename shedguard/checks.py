@@ -138,36 +138,40 @@ def docker_checks(path, text):
         yield Finding("CTR001", path, 1, "Set an explicit non-root USER in final stage")
 
 
-def locked(root):
+def lock_entries(root):
     lock = root / "requirements.lock"
     if not lock.is_file():
-        return False
+        return []
     lines = lock.read_text(encoding="utf8").replace(chr(92) + "\n", " ").splitlines()
     packages = [
         s.strip() for s in lines if s.strip() and not s.lstrip().startswith("#")
     ]
-    return bool(packages) and all(
+    if not all(
         re.fullmatch(r"[\w.-]+==[\w.+!-]+(?:\s+--hash=sha256:[a-fA-F0-9]{64})+", s)
         for s in packages
-    )
+    ):
+        return []
+    return [s.split() for s in packages]
 
 
-def local(root, settings):
-    for f in sorted(root.rglob("*")):
+def local(root, settings, target=None):
+    docker = target == "docker" or (not target and settings["require_non_root"])
+    dependencies = target == "dependencies" or (not target and settings["require_lock"])
+    for f in sorted(root.rglob("*")) if target != "dependencies" else ():
         if not f.is_file():
             continue
         path = f.relative_to(root).as_posix()
-        if f.suffix == ".py":
+        if not target and f.suffix == ".py":
             yield from python_checks(path, f.read_bytes())
-        if f.name.startswith("Dockerfile") and settings["require_non_root"]:
+        if f.name.startswith("Dockerfile") and docker:
             yield from docker_checks(path, f.read_text(encoding="utf8"))
-        if f.name in {".env", "id_rsa", "id_ed25519"}:
+        if not target and f.name in {".env", "id_rsa", "id_ed25519"}:
             yield Finding(
                 "SEC001", path, 1, "Remove sensitive file from source control"
             )
-    if settings["require_non_root"] and not (root / "Dockerfile").is_file():
+    if docker and not (root / "Dockerfile").is_file():
         yield Finding("CTR003", "Dockerfile", 1, "Missing production Dockerfile")
-    if settings["require_lock"] and not locked(root):
+    if dependencies and not lock_entries(root):
         yield Finding(
             "DEP001",
             "requirements.lock",

@@ -94,12 +94,9 @@ def report(items, fmt):
 
 def scan(args, root):
     settings, exceptions = checks.policy(root)
-    items = list(checks.local(root, settings))
+    items = list(checks.local(root, settings, getattr(args, "target", None)))
     if args.command == "audit":
-        if args.target == "docker":
-            items = [f for f in items if f.rule.startswith("CTR")]
-        else:
-            items = [f for f in items if f.rule.startswith("DEP")]
+        if args.target == "dependencies":
             items.extend(
                 engines.external(
                     root,
@@ -117,7 +114,9 @@ def scan(args, root):
     accepted = Counter()
     if args.command == "verify" and (root / BASE).exists():
         keys = json.loads((root / BASE).read_bytes())
-        if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+        if not isinstance(keys, list) or not all(
+            isinstance(k, str) and re.fullmatch("[a-f0-9]{64}", k) for k in keys
+        ):
             raise ValueError("Invalid baseline")
         accepted.update(keys)
     results = []
@@ -139,19 +138,32 @@ def scan(args, root):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="shedguard")
+    p = argparse.ArgumentParser(
+        prog="shedguard",
+        description="Scaffold a Python app or check a repository against its security policy.",
+        epilog="For the interactive package wizard, run shedguard PACKAGE_NAME.",
+    )
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", required=True)
-    init = sub.add_parser("init")
+    init = sub.add_parser("init", help="Generate an application starter")
     init.add_argument("name")
     init.add_argument("--template", choices=scaffold.APPS, default="fastapi")
     init.add_argument("--profile", choices=["production"], default="production")
     init.add_argument("--dry-run", action="store_true")
-    sub.add_parser("adopt")
-    sub.add_parser("sbom")
-    sub.add_parser("hooks").add_argument("action", choices=["install", "uninstall"])
-    for name in ["scan", "verify", "baseline", "report", "audit"]:
-        cmd = sub.add_parser(name)
+    sub.add_parser("adopt", help="Create a policy in this project")
+    sub.add_parser("sbom", help="Print a CycloneDX inventory")
+    sub.add_parser("hooks", help="Manage local Git hooks").add_argument(
+        "action", choices=["install", "uninstall"]
+    )
+    commands = {
+        "scan": "Check files without accepting baseline debt",
+        "verify": "Block new violations against the reviewed baseline",
+        "baseline": "Record current findings for review",
+        "report": "Export findings as text, JSON or SARIF",
+        "audit": "Check a container or dependency lock",
+    }
+    for name, description in commands.items():
+        cmd = sub.add_parser(name, help=description)
         cmd.add_argument("--format", choices=["text", "json", "sarif"], default="text")
         cmd.add_argument("--staged", action="store_true")
         if name == "scan":
@@ -170,14 +182,15 @@ def main(argv=None):
     )
     p.set_defaults(builtin=False, offline=False)
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] not in sub.choices and not argv[0].startswith("-"):
-        if not argv[0].isidentifier() or os.path.lexists(argv[0]):
-            p.error("Choose a new package name")
-        from .core import main as legacy
-
-        return legacy(argv)
-    args = p.parse_args(argv)
     try:
+        if argv and argv[0] not in sub.choices and not argv[0].startswith("-"):
+            from .wizard import wizard
+
+            if len(argv) != 1:
+                p.error("Interactive usage: shedguard PACKAGE_NAME")
+            wizard(argv[0])
+            return 0
+        args = p.parse_args(argv)
         if args.command == "init":
             scaffold.generate(args.name, args.template, args.dry_run)
         elif args.command == "adopt":
@@ -205,6 +218,9 @@ def main(argv=None):
             with snapshot(args.staged) as root:
                 return scan(args, root)
         return 0
+    except (EOFError, KeyboardInterrupt):
+        print("Cancelled", file=sys.stderr)
+        return 130
     except (
         ValueError,
         TypeError,
@@ -214,5 +230,5 @@ def main(argv=None):
         subprocess.SubprocessError,
         SyntaxError,
     ) as exc:
-        print(f"Verification incomplete: {exc}", file=sys.stderr)
+        print(f"shedguard: {exc}", file=sys.stderr)
         return 2

@@ -158,3 +158,40 @@ def test_migrate_legacy_files_without_resetting_debt():
     Path(".alacrity-baseline.json").rename(".shedguard-baseline.json")
     assert main(["verify"]) == 0
     assert main(["scan"]) == 1
+
+
+def test_explicit_docker_audit_ignores_unrelated_python(capsys):
+    project()
+    Path("app.py").write_text("if")
+    Path("Dockerfile").write_text("FROM python\nUSER root")
+    assert main(["audit", "docker"]) == 1
+    assert "CTR001" in capsys.readouterr().out
+
+
+def test_git_batch_preserves_binary_blobs_and_spaces():
+    from shedguard.snapshot import snapshot
+
+    git("init", "-q")
+    data = {"empty": b"", "a b.bin": bytes(range(256)) * 1024, "after": b"last\n"}
+    for filename, content in data.items():
+        Path(filename).write_bytes(content)
+    git("-c", "core.autocrlf=false", "add", ".")
+    with snapshot(True) as root:
+        for filename, content in data.items():
+            assert (root / filename).read_bytes() == content
+
+
+@pytest.mark.parametrize("malformed", ["not-json", "{}", "null"])
+def test_incomplete_secret_report_fails_closed(monkeypatch, malformed):
+    from shedguard import engines
+
+    project()
+    p = Path("shedguard.toml")
+    p.write_text(p.read_text().replace("gitleaks = false", "gitleaks = true"))
+
+    def scanner(root, name, *args):
+        Path(args[-1]).write_text(malformed)
+        return subprocess.CompletedProcess([], 0)
+
+    monkeypatch.setattr(engines, "run", scanner)
+    assert main(["verify"]) == 2

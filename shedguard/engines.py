@@ -1,32 +1,24 @@
 """Scanner adapters. Errors never become a passing scan."""
 
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
 
-from .checks import Finding, locked
+from .checks import Finding, lock_entries
 
 
 def run(root, name, *args):
-    # Exclude the working directory from executable discovery on Windows.
-    import os
-
-    directories = [
-        s
-        for s in os.get_exec_path()
-        if Path(s).is_absolute() and Path(s).resolve() != Path.cwd()
-    ]
-    program = next(
-        (
-            str(p)
-            for s in directories
-            if (p := Path(s) / (name + (".exe" if os.name == "nt" else ""))).is_file()
-            and os.access(p, os.X_OK)
-        ),
-        None,
-    )
-    if not program:
+    # Windows executable lookup may otherwise prefer a file in the scanned project.
+    filename = name + ".exe" if os.name == "nt" else name
+    for folder in map(Path, os.get_exec_path()):
+        if not folder.is_absolute() or folder.resolve() == Path.cwd():
+            continue
+        program = folder / filename
+        if program.is_file() and os.access(program, os.X_OK):
+            break
+    else:
         raise ValueError(f"Missing scanner: {name}")
     result = subprocess.run(
         [program, *args], cwd=root, capture_output=True, timeout=180
@@ -65,8 +57,8 @@ def external(root, settings, offline):
                 "--report-path",
                 str(path),
             )
-            rows = json.loads(path.read_bytes()) or []
-            if proc.returncode and not rows:
+            rows = json.loads(path.read_bytes())
+            if not isinstance(rows, list) or (proc.returncode and not rows):
                 raise ValueError("Gitleaks scan incomplete")
             for row in rows:
                 yield Finding(
@@ -78,7 +70,7 @@ def external(root, settings, offline):
                     str(row["StartLine"]),
                 )
     if not offline and settings["pip_audit"]:
-        if not locked(root):
+        if not lock_entries(root):
             raise ValueError("pip-audit needs a valid requirements.lock")
         proc = run(
             root,
@@ -109,18 +101,11 @@ def external(root, settings, offline):
 
 
 def sbom(root):
-    if not locked(root):
+    entries = lock_entries(root)
+    if not entries:
         raise ValueError("Invalid requirements.lock")
     components = []
-    for line in (
-        (root / "requirements.lock")
-        .read_text()
-        .replace(chr(92) + "\n", " ")
-        .splitlines()
-    ):
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        package, *hashes = line.split()
+    for package, *hashes in entries:
         name, version = package.split("==")
         components.append(
             {

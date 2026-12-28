@@ -1,8 +1,8 @@
 # ShedGuard
 
-**Create a Python service, define its security policy and catch regressions before release.**
+ShedGuard checks Python settings, container users and dependency locks. Its Git hooks scan the exact files being committed or pushed.
 
-ShedGuard is the 2.0 development branch of Alacrity. [Migration notes](MIGRATION.md). The original interactive wizard is still available as `shedguard my_package`. The commands below require this checkout.
+This checkout contains the 2.0 development version. [Migrating from Alacrity](MIGRATION.md)
 
 ## First run
 
@@ -32,6 +32,10 @@ shedguard sbom > inventory.cdx.json
 | worker | `python service.py` | One validated JSON job per line, e.g. `{"job_id":"batch-42"}` |
 
 Keep the verifier in its own environment. To run the app, use a separate venv and install `python -m pip install --require-hashes --no-deps -r requirements.lock` followed by `python -m pip check`. The Dockerfile uses a numeric non-root user and an allowlisted context. Replace the base image tag with an approved digest before deployment.
+
+## Interactive package wizard
+
+Run `shedguard my_package` for a library with setup.py, an import test and optional license, Git, virtual environment and Sphinx documentation. This command creates a package without a service policy. Use `init` for the application starters above.
 
 ## Adopt an existing repository
 
