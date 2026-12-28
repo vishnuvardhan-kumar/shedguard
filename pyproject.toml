@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "alacrity"
+name = "shedguard"
 version = "2.0.0.dev0"
 description = "Bootstrap and verify security policies for Python services"
 readme = "README.md"
@@ -16,16 +16,16 @@ scan = ["bandit>=1.8,<2", "pip-audit>=2.8,<3"]
 test = ["pytest>=8", "ruff>=0.11", "typer<1", "fastapi<1", "httpx<1", "django>=5.2,<6", "pydantic>=2,<3"]
 
 [project.scripts]
-alacrity = "alacrity.cli:main"
+shedguard = "shedguard.cli:main"
 
 [tool.setuptools]
-packages = ["alacrity", "alacrity.starters"]
+packages = ["shedguard", "shedguard.starters"]
 
 [tool.setuptools.package-data]
-alacrity = ["starters/*", "persist.ini"]
+shedguard = ["starters/*", "persist.ini"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "alacrity/tests"]
+testpaths = ["tests", "shedguard/tests"]
 
 [tool.ruff.lint]
 select = ["F", "I", "E9", "B023"]

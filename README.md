@@ -1,8 +1,8 @@
-# Alacrity
+# ShedGuard
 
 **Create a Python service, define its security policy and catch regressions before release.**
 
-This is the 2.0 development branch. The original interactive wizard is still available as `alacrity my_package`. The commands below require this checkout.
+ShedGuard is the 2.0 development branch of Alacrity. [Migration notes](MIGRATION.md). The original interactive wizard is still available as `shedguard my_package`. The commands below require this checkout.
 
 ## First run
 
@@ -10,18 +10,18 @@ Use Python 3.10+ and an isolated virtual environment. Install [Gitleaks](https:/
 
 ```sh
 python -m pip install -e ".[scan,test]" uv
-alacrity init payments-api --template fastapi --dry-run
-alacrity init payments-api --template fastapi
+shedguard init payments-api --template fastapi --dry-run
+shedguard init payments-api --template fastapi
 cd payments-api
-alacrity scan --builtin
+shedguard scan --builtin
 ```
 
 The first scan deliberately flags the missing dependency lock. Generate it for the deployment platform (the sample image uses Linux and Python 3.12).
 
 ```sh
 uv pip compile requirements.in --generate-hashes --no-annotate --no-header -o requirements.lock
-alacrity verify
-alacrity sbom > inventory.cdx.json
+shedguard verify
+shedguard sbom > inventory.cdx.json
 ```
 
 | Starter | Entry point | Contract |
@@ -36,14 +36,14 @@ Keep the verifier in its own environment. To run the app, use a separate venv an
 ## Adopt an existing repository
 
 ```sh
-alacrity adopt
-alacrity scan --offline
-alacrity hooks install
-alacrity verify --format sarif > security.sarif
-alacrity hooks uninstall
+shedguard adopt
+shedguard scan --offline
+shedguard hooks install
+shedguard verify --format sarif > security.sarif
+shedguard hooks uninstall
 ```
 
-Adoption writes only a new `alacrity.toml`. Existing files and custom hooks are preserved.
+Adoption writes only a new `shedguard.toml`. Existing files and custom hooks are preserved.
 Use the generated policy as a starting point. Set both `require_lock` and `pip_audit` to false for a project without a supported lock. Use `require_non_root = false` for a project without a container.
 
 ```mermaid
@@ -69,7 +69,7 @@ flowchart LR
 
 ### Reviewing drift
 
-Use `alacrity baseline create` only on a trusted, reviewed checkout. The command records fingerprints including occurrence counts and refuses to overwrite an existing baseline. Review all findings first. A duplicate of an accepted finding blocks again. Critical findings cannot be waived. Run `scan` for a fresh view of all debt. An exception is scoped to a fingerprint and expires after the given day.
+Use `shedguard baseline create` only on a trusted, reviewed checkout. The command records fingerprints including occurrence counts and refuses to overwrite an existing baseline. Review all findings first. A duplicate of an accepted finding blocks again. Critical findings cannot be waived. Run `scan` for a fresh view of all debt. An exception is scoped to a fingerprint and expires after the given day.
 
 ```toml
 [[exception]]

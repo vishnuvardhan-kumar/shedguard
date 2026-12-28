@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from alacrity.checks import POLICY
-from alacrity.cli import main
+from shedguard.checks import POLICY
+from shedguard.cli import main
 
 
 @pytest.fixture(autouse=True)
@@ -16,7 +16,7 @@ def workspace(tmp_path, monkeypatch):
 
 
 def project():
-    Path("alacrity.toml").write_text(POLICY.replace(" = true", " = false"))
+    Path("shedguard.toml").write_text(POLICY.replace(" = true", " = false"))
     Path("app.py").write_text("DEBUG = False")
 
 
@@ -73,7 +73,7 @@ def test_expiry(capsys):
     Path("app.py").write_text("DEBUG=True")
     assert main(["scan", "--format", "json"]) == 1
     key = json.loads(capsys.readouterr().out)[0]["fingerprint"]
-    policy = Path("alacrity.toml")
+    policy = Path("shedguard.toml")
     policy.write_text(
         policy.read_text()
         + f'\n[[exception]]\nfingerprint="{key}"\nreason="test"\nexpires="2099-01-01"'
@@ -113,7 +113,7 @@ def test_git_index_and_push(monkeypatch):
 
 def test_multistage():
     project()
-    p = Path("alacrity.toml")
+    p = Path("shedguard.toml")
     p.write_text(
         p.read_text().replace("require_non_root = false", "require_non_root = true")
     )
@@ -126,7 +126,7 @@ def test_multistage():
 
 def test_scanner_failure(monkeypatch):
     project()
-    Path("alacrity.toml").write_text(POLICY)
+    Path("shedguard.toml").write_text(POLICY)
     monkeypatch.setenv("PATH", "")
     assert main(["verify"]) == 2
 
@@ -143,3 +143,18 @@ def test_lock_and_sbom(capsys):
     Path("requirements.lock").write_text("demo==2 --hash=sha256:" + "f" * 64)
     assert main(["sbom"]) == 0
     assert json.loads(capsys.readouterr().out)["components"][0]["version"] == "2"
+
+
+def test_migrate_legacy_files_without_resetting_debt():
+    project()
+    Path("app.py").write_text("DEBUG=True")
+    assert main(["baseline", "create"]) == 0
+    Path("shedguard.toml").rename("alacrity.toml")
+    Path(".shedguard-baseline.json").rename(".alacrity-baseline.json")
+    assert main(["adopt"]) == 2
+    assert not Path("shedguard.toml").exists()
+    Path("alacrity.toml").rename("shedguard.toml")
+    assert main(["verify"]) == 2
+    Path(".alacrity-baseline.json").rename(".shedguard-baseline.json")
+    assert main(["verify"]) == 0
+    assert main(["scan"]) == 1

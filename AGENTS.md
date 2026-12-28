@@ -1,4 +1,4 @@
-# Working on Alacrity
+# Working on ShedGuard
 
 This branch is for local review. Build, run and test inside disposable directories.
 Preserve the user's existing work. Do not push, rename, publish a release or change remote settings without explicit approval.
@@ -9,8 +9,8 @@ Use the configured Git identity. Omit assistant attribution and co-author traile
 1. Read `README.md` and `git status --short --branch`. Use Python 3.12 in a dedicated venv.
 2. Install `python -m pip install -e ".[scan,test]" build`. Install Gitleaks 8.24.2 separately for full scans.
 3. Run `python -m pytest -q` from a clean checkout. Legacy tests create temporary package directories. Never run them in a directory containing user projects named testpath or sample_package.
-4. Run `ruff check alacrity/*.py tests` and `python -m build`. Verify the wheel in a fresh environment and run `alacrity --version`.
-5. In a temporary parent run `alacrity init demo --template fastapi`, enter demo and run `alacrity scan --builtin`. Expect DEP001 until a hash lock exists. Follow the README to resolve and verify. Run `uvicorn service:app --host 127.0.0.1` inside a disposable app environment and check `GET /healthz`.
+4. Run `ruff check shedguard/*.py tests` and `python -m build`. Verify the wheel in a fresh environment and run `shedguard --version`.
+5. In a temporary parent run `shedguard init demo --template fastapi`, enter demo and run `shedguard scan --builtin`. Expect DEP001 until a hash lock exists. Follow the README to resolve and verify. Run `uvicorn service:app --host 127.0.0.1` inside a disposable app environment and check `GET /healthz`.
 6. Install hooks only in a disposable test repo or by explicit request. Verify pre-push via the local stdin fixture in tests. No push is necessary.
 
 ## Design and review

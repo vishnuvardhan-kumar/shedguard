@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from alacrity.scaffold import generate
+from shedguard.scaffold import generate
 
 
 @pytest.mark.parametrize(

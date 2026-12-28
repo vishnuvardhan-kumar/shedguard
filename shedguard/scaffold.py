@@ -121,13 +121,13 @@ jobs:
         run: |
           set -eu
           test -n "$WHEEL" && test -n "$SHA" || exit 2
-          wheel="$RUNNER_TEMP/alacrity-2.0.0.dev0-py3-none-any.whl"
+          wheel="$RUNNER_TEMP/shedguard-2.0.0.dev0-py3-none-any.whl"
           curl -fsSL --proto '=https' "$WHEEL" -o "$wheel"
           echo "$SHA  $wheel" | sha256sum -c -
           python -m pip install "$wheel" bandit pip-audit
           go install github.com/zricethezav/gitleaks/v8@v8.24.2
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - run: alacrity verify --format sarif > "$RUNNER_TEMP/security.sarif"
+      - run: shedguard verify --format sarif > "$RUNNER_TEMP/security.sarif"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -150,7 +150,7 @@ def generate(name, template, dry):
     files = {
         "service.py": code,
         "requirements.in": deps + "\n",
-        "alacrity.toml": POLICY,
+        "shedguard.toml": POLICY,
         "Dockerfile": DOCKER + json.dumps(command) + "\n",
         ".dockerignore": "*\n!service.py\n!requirements.lock\n",
         ".gitignore": ".env*\n.venv/\n__pycache__/\n*.pyc\n",
@@ -160,12 +160,12 @@ def generate(name, template, dry):
 Generate a platform-specific hash lock in Linux with Python 3.12 and uv.
 
     uv pip compile requirements.in --generate-hashes --no-annotate --no-header -o requirements.lock
-    alacrity verify
+    shedguard verify
     docker build -t {name.lower()} .
 
 Pin the base image digest before release. Terminate TLS at a trusted ingress.
 Django requires SERVICE_HOST and DJANGO_SECRET_KEY plus a secure WSGI request scheme.
-Keep credentials outside the build context. Review alacrity.toml and the workflow.
+Keep credentials outside the build context. Review shedguard.toml and the workflow.
 Configure POLICY_WHEEL_URL and POLICY_WHEEL_SHA256 with your approved verifier build.
 """,
     }

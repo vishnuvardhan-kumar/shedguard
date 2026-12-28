@@ -5,11 +5,11 @@ import os
 from os.path import join, isdir, isfile
 import logging
 
-from alacrity import lib
+from shedguard import lib
 
 
 class TestParser(unittest.TestCase):
-    """ Unittests for alacrity.lib """
+    """ Unittests for shedguard.lib """
 
     def setUp(self):
         self.status = {

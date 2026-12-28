@@ -12,7 +12,7 @@ from . import checks, engines, scaffold
 from .snapshot import git, snapshot
 from .version import __version__
 
-BASE = ".alacrity-baseline.json"
+BASE = ".shedguard-baseline.json"
 
 
 def hooks(action):
@@ -24,7 +24,7 @@ def hooks(action):
         ).returncode
         != 1
     ):
-        raise ValueError("Custom hooksPath configured. Chain alacrity manually.")
+        raise ValueError("Custom hooksPath configured. Chain shedguard manually.")
     folder = Path(git("rev-parse", "--git-path", "hooks").decode().strip())
     folder.mkdir(exist_ok=True, parents=True)
     files = {}
@@ -34,9 +34,9 @@ def hooks(action):
     ]:
         path = folder / name
         text = (
-            "#!/bin/sh\n# alacrity managed hook\nexec "
+            "#!/bin/sh\n# shedguard managed hook\nexec "
             + shlex.quote(Path(sys.executable).as_posix())
-            + " -I -m alacrity "
+            + " -I -m shedguard "
             + args
             + "\n"
         )
@@ -68,7 +68,7 @@ def report(items, fmt):
                 "level": {"block": "error", "warn": "warning"}.get(s, "note"),
                 "message": {"text": f.message},
                 "properties": {"status": s},
-                "partialFingerprints": {"alacrity/v1": f.key},
+                "partialFingerprints": {"shedguard/v1": f.key},
                 "locations": [
                     {
                         "physicalLocation": {
@@ -85,7 +85,7 @@ def report(items, fmt):
                 {
                     "version": "2.1.0",
                     "runs": [
-                        {"tool": {"driver": {"name": "alacrity"}}, "results": results}
+                        {"tool": {"driver": {"name": "shedguard"}}, "results": results}
                     ],
                 }
             )
@@ -139,7 +139,7 @@ def scan(args, root):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="alacrity")
+    p = argparse.ArgumentParser(prog="shedguard")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init")
@@ -181,7 +181,12 @@ def main(argv=None):
         if args.command == "init":
             scaffold.generate(args.name, args.template, args.dry_run)
         elif args.command == "adopt":
-            with Path("alacrity.toml").open("x", encoding="utf8") as f:
+            if (
+                Path("alacrity.toml").exists()
+                or Path(".alacrity-baseline.json").exists()
+            ):
+                raise ValueError("Existing Alacrity policy. See MIGRATION.md")
+            with Path("shedguard.toml").open("x", encoding="utf8") as f:
                 f.write(checks.POLICY)
         elif args.command == "hooks":
             hooks(args.action)

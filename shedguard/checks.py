@@ -47,7 +47,11 @@ class Finding:
 
 
 def policy(root):
-    cfg = tomllib.loads((root / "alacrity.toml").read_text(encoding="utf8"))
+    if (root / "alacrity.toml").exists() or (root / ".alacrity-baseline.json").exists():
+        raise ValueError(
+            "Migrate legacy policy and baseline filenames first. See MIGRATION.md"
+        )
+    cfg = tomllib.loads((root / "shedguard.toml").read_text(encoding="utf8"))
     defaults = tomllib.loads(POLICY)["security"]
     settings = cfg["security"]
     if set(cfg) - {"security", "exception"} or set(settings) != set(defaults):

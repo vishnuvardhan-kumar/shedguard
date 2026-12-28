@@ -6,31 +6,31 @@ import logging
 import os
 import sys
 
-from alacrity import colored
+from shedguard import colored
 
 try:
-    from alacrity import lib
+    from shedguard import lib
 except ImportError:
-    lib = importlib.import_module("lib", "../alacrity")
+    lib = importlib.import_module("lib", "../shedguard")
 
 
 def main(argv=None):
     """
-    Entry point for the package, alacrity.exe in win and alacrity in linux
+    Entry point for the package, shedguard.exe in win and shedguard in linux
     :return: None
     """
 
     # Start the process
     try:
-        from alacrity import version
+        from shedguard import version
     except ImportError:
-        version = importlib.import_module("version", "../alacrity")
+        version = importlib.import_module("version", "../shedguard")
 
     # Get version information from version.py
     v = version.__version__
 
     parser = argparse.ArgumentParser(
-        description="Alacrity : Quickstart your Python package from a terminal"
+        description="ShedGuard : Quickstart your Python package from a terminal"
     )
     parser.add_argument("--make", action="store_true", help="Rebuild persistence")
     parser.add_argument(

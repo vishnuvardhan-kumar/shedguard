@@ -7,7 +7,7 @@ import sys
 from configparser import ConfigParser
 from os.path import expanduser, isfile, join
 
-from alacrity import colored
+from shedguard import colored
 
 filepath = os.path.abspath(__file__)
 dirpath = os.path.dirname(filepath)
@@ -16,7 +16,7 @@ pythonpath = sys.executable
 
 def rebuild_persistence(name="persist.ini", silent=False):
     """
-    Rebuild the persistence of the alacrity subsystem configuration
+    Rebuild the persistence of the shedguard subsystem configuration
     :param name: The name of the file storing persistence
     :param silent: Whether to spew information on stdout
     :return: persist_path, options from the configuration

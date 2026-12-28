@@ -92,4 +92,4 @@ ENV/
 .ropeproject
 
 # Build cache
-alacrity.egg-info/
+shedguard.egg-info/
