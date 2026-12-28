@@ -1,20 +1,20 @@
 #!/bin/python
 
+import argparse
 import importlib
 import logging
 import os
 import sys
-import argparse
-import shutil
-from clint.textui import colored
+
+from alacrity import colored
 
 try:
     from alacrity import lib
 except ImportError:
-    lib = importlib.import_module('lib', '../alacrity')
+    lib = importlib.import_module("lib", "../alacrity")
 
 
-def main():
+def main(argv=None):
     """
     Entry point for the package, alacrity.exe in win and alacrity in linux
     :return: None
@@ -24,22 +24,22 @@ def main():
     try:
         from alacrity import version
     except ImportError:
-        version = importlib.import_module('version', '../alacrity')
+        version = importlib.import_module("version", "../alacrity")
 
     # Get version information from version.py
     v = version.__version__
 
-    parser = argparse.ArgumentParser(description="Alacrity : "
-                                                 "Quickstart your Python "
-                                                 "package from a terminal")
-    parser.add_argument('--make', action='store_true', help="Rebuild "
-                                                            "persistence")
-    parser.add_argument('--debug', action='store_true', help="Display verbose "
-                                                             "debug messages")
-    parser.add_argument('--version', action="version", version=v)
-    parser.add_argument('package_name')
+    parser = argparse.ArgumentParser(
+        description="Alacrity : Quickstart your Python package from a terminal"
+    )
+    parser.add_argument("--make", action="store_true", help="Rebuild persistence")
+    parser.add_argument(
+        "--debug", action="store_true", help="Display verbose debug messages"
+    )
+    parser.add_argument("--version", action="version", version=v)
+    parser.add_argument("package_name")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.make:
         lib.rebuild_persistence()
@@ -56,49 +56,25 @@ def main():
 
     # Initialise status dictionary
     status = {
-        'structure_created': False,
-        'gitignore_created': False,
-        'setup_created': False,
-        'license_created': False,
-        'manifest_created': False,
-        'readme_created': False,
-        'requirements_created': False,
-        'tests_created': False,
-        'git_initialized': False,
-        'venv_created': False,
-        'sphinx_created': False
+        "structure_created": False,
+        "gitignore_created": False,
+        "setup_created": False,
+        "license_created": False,
+        "manifest_created": False,
+        "readme_created": False,
+        "requirements_created": False,
+        "tests_created": False,
+        "git_initialized": False,
+        "venv_created": False,
+        "sphinx_created": False,
     }
 
     try:
         try:
             package_name = args.package_name
 
-            # Check if the package already exists
-            logging.debug("[-] Checking if the package already exists")
-            check_is_file = os.path.isfile(
-                "{0}/{0}/__init__.py".format(package_name))
-
-            # Check for clean_make
-            if os.path.isdir(package_name) or check_is_file:
-                logging.debug("[-] Package already exists, "
-                              "launching clean make prompt")
-                print(colored.red("[!] A package by that name already exists, "
-                                  "destroy and clean make? (y/n) : "), end="")
-                choice = input()
-
-                logging.debug("[-] Choice prompt input : {}".format(choice))
-                if choice == 'y':
-                    logging.debug("[-] Removing existing package")
-                    lib.remove_package(package_name)
-                elif choice == 'n':
-                    logging.debug("[-] Clean make cancelled")
-                    print(colored.red("[!] Please pick a different package "
-                                      "name, aborting."))
-                    sys.exit()
-                else:
-                    logging.error(colored.red(" Invalid choice"))
-                    print(colored.red("[!] Invalid choice, aborting"))
-                    sys.exit()
+            if not package_name.isidentifier() or os.path.lexists(package_name):
+                raise SystemExit("Please choose a new package name")
 
             # Create the initial structure
             logging.debug("[-] Creating package structure")
@@ -123,8 +99,11 @@ def main():
             lib.report_status(status)
 
             print(colored.green("[|]"))
-            print(colored.green("[*] Package {} was created "
-                                "successfully.".format(package_name)))
+            print(
+                colored.green(
+                    "[*] Package {} was created successfully.".format(package_name)
+                )
+            )
         except EOFError:
             # Catch error thrown by clint.main
             print(colored.yellow("\n[!] Ctrl+C : Aborting package creation."))
@@ -132,14 +111,9 @@ def main():
     except KeyboardInterrupt:
         print(colored.yellow("\n[!] Ctrl+C : Aborting package creation."))
 
-        # Rollback changes
-        if os.path.isdir(args.package_name):
-            logging.debug("[-] Rolling back committed changes, deleting files")
-            shutil.rmtree(args.package_name)
-
-        logging.debug("[-] Alacrity is exiting")
-        sys.exit()
+        # Never recursively remove a user path on cancellation.
+        sys.exit(130)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

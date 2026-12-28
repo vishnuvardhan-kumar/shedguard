@@ -1,19 +1,20 @@
+import datetime
 import logging
 import os
-from os.path import join, isfile, expanduser
-from configparser import ConfigParser
 import shutil
-import sys
 import subprocess
-import datetime
-from clint.textui import colored
+import sys
+from configparser import ConfigParser
+from os.path import expanduser, isfile, join
+
+from alacrity import colored
 
 filepath = os.path.abspath(__file__)
 dirpath = os.path.dirname(filepath)
 pythonpath = sys.executable
 
 
-def rebuild_persistence(name='persist.ini', silent=False):
+def rebuild_persistence(name="persist.ini", silent=False):
     """
     Rebuild the persistence of the alacrity subsystem configuration
     :param name: The name of the file storing persistence
@@ -22,42 +23,42 @@ def rebuild_persistence(name='persist.ini', silent=False):
     """
 
     # Default values for persistence
-    options = {'invert': False,
-               'build': False}
+    options = {"invert": False, "build": False}
 
     # Congregated persistence path
     persist_path = join(dirpath, name)
 
     # Ensure that persist.ini does not exist
     if os.path.isfile(persist_path):
-        print(colored.red("[!] WARN : persist.ini exists, "
-                          "destroy and clean-make (y/n) : "), end="")
+        print(
+            colored.red(
+                "[!] WARN : persist.ini exists, destroy and clean-make (y/n) : "
+            ),
+            end="",
+        )
 
         choice = input()
 
-        if choice == 'y':
+        if choice == "y":
             os.remove(persist_path)
-        elif choice == 'n':
+        elif choice == "n":
             print(colored.green("[*] Clean make persistence cancelled"))
         else:
             logging.error(colored.red(" Invalid choice"))
 
     try:
         with open(persist_path, "w") as file_object:
-
             # Write main section to ini
-            file_object.write('[main]\n')
+            file_object.write("[main]\n")
 
             for option in options.keys():
-                file_object.write('{}={}\n'.format(option, options[option]))
+                file_object.write("{}={}\n".format(option, options[option]))
 
             if not silent:
-                print(colored.yellow("[*] Persistence was rebuilt "
-                                     "successfully."))
+                print(colored.yellow("[*] Persistence was rebuilt successfully."))
 
     except IOError:
-        logging.exception(colored.red("[!] The persist.ini file could "
-                                      "not be created."))
+        logging.exception(colored.red("[!] The persist.ini file could not be created."))
 
     return persist_path, options
 
@@ -89,8 +90,7 @@ def remove_package(path):
     try:
         shutil.rmtree(path)
     except OSError:
-        logging.exception(colored.red(
-            "The path {} could not be removed".format(path)))
+        logging.exception(colored.red("The path {} could not be removed".format(path)))
 
 
 def create_package_structure(package_name, status):
@@ -105,27 +105,26 @@ def create_package_structure(package_name, status):
         os.mkdir(package_name)
 
         # Create package sub-directory
-        sub_directory = '{0}/{0}'.format(package_name)
+        sub_directory = "{0}/{0}".format(package_name)
         os.mkdir(sub_directory)
 
         # Create __init__.py in subdirectory
-        with open(join(sub_directory, "__init__.py"), 'w') as fobj:
+        with open(join(sub_directory, "__init__.py"), "w") as fobj:
             fobj.close()
 
         # Create core.py in subdirectory
-        with open(join(sub_directory, "core.py"), 'w') as fobj:
+        with open(join(sub_directory, "core.py"), "w") as fobj:
             fobj.close()
 
         # Create lib.py in subdirectory
-        with open(join(sub_directory, "lib.py"), 'w') as fobj:
+        with open(join(sub_directory, "lib.py"), "w") as fobj:
             fobj.close()
 
-        status['structure_created'] = True
+        status["structure_created"] = True
 
     except OSError:
         logging.exception(colored.red("package directory already exists"))
-        logging.error(colored.red("Enable clean_make for complete "
-                                  "reconstruction"))
+        logging.error(colored.red("Enable clean_make for complete reconstruction"))
         logging.error(colored.red(".py file creation failed at subdirectory."))
 
 
@@ -141,21 +140,18 @@ def create_docs_directory(path, status):
         # Create docs directory
         os.mkdir(join(path, "docs"))
         # Create conf.py in docs directory
-        with open(join(path, "docs/conf.py"), 'w') as fobj:
+        with open(join(path, "docs/conf.py"), "w") as fobj:
             fobj.close()
-        with open(join(path, "docs/index.rst"), 'w') as fobj:
+        with open(join(path, "docs/index.rst"), "w") as fobj:
             fobj.close()
-        with open(join(path, "docs/make.bat"), 'w') as fobj:
+        with open(join(path, "docs/make.bat"), "w") as fobj:
             fobj.close()
         create_makefile(join(path, "docs"), status)
-        status['docs_created'] = True
+        status["docs_created"] = True
 
     except OSError:
-        logging.exception(
-            colored.red("%s/docs directory already exists", path)
-        )
-        logging.error(colored.red("Enable clean_make for complete "
-                                  "reconstruction"))
+        logging.exception(colored.red("%s/docs directory already exists", path))
+        logging.error(colored.red("Enable clean_make for complete reconstruction"))
 
 
 def create_tests_package(path, status):
@@ -170,18 +166,16 @@ def create_tests_package(path, status):
         # Create tests directory
         os.mkdir(join(path, "tests"))
         # Create __init__.py in tests directory
-        with open(join(path, "tests/__init__.py"), 'w') as fobj:
+        with open(join(path, "tests/__init__.py"), "w") as fobj:
             fobj.close()
         # Create test_lib.py in tests directory
-        with open(join(path, "tests/test_lib.py"), 'w') as fobj:
+        with open(join(path, "tests/test_lib.py"), "w") as fobj:
             fobj.write("# Place tests for the lib.py functions here. ")
-        status['tests_created'] = True
+        status["tests_created"] = True
 
     except IOError:
-        logging.exception(colored.red("py file creation failed at "
-                                      "tests directory"))
-        logging.error(colored.red("Enable clean_make for complete "
-                                  "reconstruction"))
+        logging.exception(colored.red("py file creation failed at tests directory"))
+        logging.error(colored.red("Enable clean_make for complete reconstruction"))
 
 
 def create_git_ignore(path, status):
@@ -205,7 +199,7 @@ def create_git_ignore(path, status):
     try:
         with open(join(path, ".gitignore"), "w") as git:
             git.write(git_ignore)
-        status['gitignore_created'] = True
+        status["gitignore_created"] = True
 
     except IOError:
         logging.exception(colored.red(" .gitignore creation failed"))
@@ -232,7 +226,7 @@ def create_manifest(path, status):
     try:
         with open(join(path, "MANIFEST.in"), "w") as git:
             git.write(data)
-        status['manifest_created'] = True
+        status["manifest_created"] = True
 
     except IOError:
         logging.exception(colored.red(" MANIFEST.in creation failed"))
@@ -259,7 +253,7 @@ def create_requirements(path, status):
     try:
         with open(join(path, "requirements.txt"), "w") as git:
             git.write(data)
-        status['requirements_created'] = True
+        status["requirements_created"] = True
 
     except IOError:
         logging.exception(colored.red(" requirements.txt creation failed"))
@@ -284,23 +278,23 @@ def create_readme(path, status):
             data = man.read()
 
     data = data.replace("[@package_name]", path)
-    data = data.replace("^$^", "="*len(path), 2)
+    data = data.replace("^$^", "=" * len(path), 2)
 
     try:
         with open(join(path, "README.rst"), "w") as wr:
             wr.write(data)
-        status['readme_created'] = True
+        status["readme_created"] = True
 
     except IOError:
         logging.exception(colored.red(" README.rst creation failed."))
 
 
 def create_makefile(path, status):
-    """" Creates a MAKEFILE in the path"""
+    """ " Creates a MAKEFILE in the path"""
     try:
-        with open(join(path, "Makefile"), 'w') as fobj:
+        with open(join(path, "Makefile"), "w") as fobj:
             fobj.close()
-        status['makefile_created'] = True
+        status["makefile_created"] = True
 
     except IOError:
         logging.exception(colored.red(" Makefile creation failed."))
@@ -327,13 +321,13 @@ def create_setup(path, status, test=False):
         desc = input()
 
         # Attempt to get author and email from git config
-        default_author = ''
-        default_email = ''
+        default_author = ""
+        default_email = ""
 
-        gitconfig_path = ''
+        gitconfig_path = ""
 
         # Find git config file
-        for i in ['~/.gitconfig', '~/.config/git/config']:
+        for i in ["~/.gitconfig", "~/.config/git/config"]:
             config_path = expanduser(i)
             if isfile(config_path):
                 gitconfig_path = config_path
@@ -342,26 +336,20 @@ def create_setup(path, status, test=False):
         if gitconfig_path:
             config = ConfigParser()
             config.read(gitconfig_path)
-            if 'user' in config:
-                user_section = config['user']
-                if 'name' in user_section:
-                    default_author = user_section['name']
-                if 'email' in user_section:
-                    default_email = user_section['email']
+            if "user" in config:
+                user_section = config["user"]
+                if "name" in user_section:
+                    default_author = user_section["name"]
+                if "email" in user_section:
+                    default_email = user_section["email"]
 
         print(
-            colored.green(
-                "[*] Enter author name [{}]: ".format(default_author)
-            ),
-            end=""
+            colored.green("[*] Enter author name [{}]: ".format(default_author)), end=""
         )
         author = input() or default_author
 
         print(
-            colored.green(
-                "[*] Enter author email [{}]: ".format(default_email)
-            ),
-            end=""
+            colored.green("[*] Enter author email [{}]: ".format(default_email)), end=""
         )
         author_email = input() or default_email
 
@@ -377,16 +365,16 @@ def create_setup(path, status, test=False):
 
     # Make the changes
     if not test:
-        doc = doc.replace('[@package_name]', package_name)
-        doc = doc.replace('[@version]', version)
-        doc = doc.replace('[@desc]', desc)
-        doc = doc.replace('[@author]', author)
-        doc = doc.replace('[@author_email]', author_email)
+        doc = doc.replace("[@package_name]", package_name)
+        doc = doc.replace("[@version]", version)
+        doc = doc.replace("[@desc]", desc)
+        doc = doc.replace("[@author]", author)
+        doc = doc.replace("[@author_email]", author_email)
 
     try:
         with open(join(path, "setup.py"), "w") as wr:
             wr.write(doc)
-        status['setup_created'] = True
+        status["setup_created"] = True
 
     except IOError:
         logging.exception(colored.red(" setup.py creation failed."))
@@ -409,13 +397,13 @@ def mit_lic(path, name, year, status):
 
     data = read_from_paths(rel_path, abs_path)
 
-    data = data.replace('[@fullname]', name)
-    data = data.replace('[@year]', year)
+    data = data.replace("[@fullname]", name)
+    data = data.replace("[@year]", year)
 
     try:
         with open(join(path, "LICENSE"), "w") as fobj:
             fobj.write(data)
-        status['license_created'] = True
+        status["license_created"] = True
 
     except IOError:
         logging.exception(colored.red(" LICENSE creation failed."))
@@ -436,13 +424,13 @@ def apa_lic(path, name, year, status):
 
     data = read_from_paths(rel_path, abs_path)
 
-    data = data.replace('[@fullname]', name)
-    data = data.replace('[@year]', year)
+    data = data.replace("[@fullname]", name)
+    data = data.replace("[@year]", year)
 
     try:
         with open(join(path, "LICENSE"), "w") as fobj:
             fobj.write(data)
-        status['license_created'] = True
+        status["license_created"] = True
 
     except IOError:
         logging.exception(colored.red(" LICENSE creation failed."))
@@ -464,7 +452,7 @@ def gpl_lic(path, status):
     try:
         with open(join(path, "LICENSE"), "w") as fobj:
             fobj.write(data)
-        status['license_created'] = True
+        status["license_created"] = True
 
     except IOError:
         logging.exception(colored.red(" LICENSE creation failed."))
@@ -484,11 +472,11 @@ def create_license(path, full_name, status):
     fullname = full_name
     today = datetime.datetime.today()
 
-    if license_name == 'mit':
+    if license_name == "mit":
         mit_lic(path, fullname, str(today.year), status)
-    elif license_name == 'apache':
+    elif license_name == "apache":
         apa_lic(path, fullname, str(today.year), status)
-    elif license_name == 'gpl3':
+    elif license_name == "gpl3":
         gpl_lic(path, status)
     else:
         print(colored.red("[!] Invalid license name."))
@@ -542,13 +530,13 @@ def git_init(path, status, silent=False):
     :return: True or False only in silent mode
     """
 
-    git_path = shutil.which('git')
+    git_path = shutil.which("git")
 
     if silent:
         if git_path is not None:
-            command = [git_path, 'init']
+            command = [git_path, "init"]
             try:
-                subprocess.check_output(command, cwd=path).decode('utf-8')
+                subprocess.check_output(command, cwd=path).decode("utf-8")
             except subprocess.CalledProcessError:
                 return False
             else:
@@ -557,33 +545,40 @@ def git_init(path, status, silent=False):
             return False
 
     if git_path:
-        print(colored.green('[*] Do you want to initialize a Git repository? '
-                            '(y/n) : '), end="")
+        print(
+            colored.green("[*] Do you want to initialize a Git repository? (y/n) : "),
+            end="",
+        )
         choice = input()
 
-        if choice == 'y':
-            command = [git_path, 'init', path]
+        if choice == "y":
+            command = [git_path, "init", path]
             try:
                 subprocess.check_output(command).decode("utf-8")
             except subprocess.CalledProcessError:
-                print(colored.red("[!] git initialization subprocess failed, "
-                                  "check permissions"))
+                print(
+                    colored.red(
+                        "[!] git initialization subprocess failed, check permissions"
+                    )
+                )
             else:
-                print(colored.green("[*] Initialized empty git repository "
-                                    "in {}/.git".format(path)))
-        elif choice == 'n':
-            print(colored.yellow('[>] Skipping git initialization'))
+                print(
+                    colored.green(
+                        "[*] Initialized empty git repository in {}/.git".format(path)
+                    )
+                )
+        elif choice == "n":
+            print(colored.yellow("[>] Skipping git initialization"))
         else:
             logging.error(colored.red(" Invalid choice"))
             print(colored.red("[!] Invalid choice"))
-            print(colored.yellow('[>] Skipping git initialization'))
+            print(colored.yellow("[>] Skipping git initialization"))
 
     else:
-        print(colored.yellow('[!] git could not be detected on '
-                             'this machine'))
-        print(colored.yellow('[>] Skipping git initialization'))
+        print(colored.yellow("[!] git could not be detected on this machine"))
+        print(colored.yellow("[>] Skipping git initialization"))
 
-    status['git_initialized'] = True
+    status["git_initialized"] = True
 
 
 def venv_init(path, status, silent=False):
@@ -599,31 +594,33 @@ def venv_init(path, status, silent=False):
     is_python3_3 = sys.version_info.major == 3 and sys.version_info.minor >= 3
 
     if is_python3_3:
-        command = [pythonpath, '-m', 'venv']
+        command = [pythonpath, "-m", "venv"]
     else:
-        logging.error(colored.red("[!] venv could not be detected or "
-                                  "executed."))
-        print(colored.yellow('[>] Skipping venv initialization'))
+        logging.error(colored.red("[!] venv could not be detected or executed."))
+        print(colored.yellow("[>] Skipping venv initialization"))
         return
 
     if silent:
-        command = [pythonpath, '-m', 'venv', "testenv"]
+        command = [pythonpath, "-m", "venv", "testenv"]
         try:
-            subprocess.check_output(command, cwd=path).decode('utf-8')
+            subprocess.check_output(command, cwd=path).decode("utf-8")
         except subprocess.CalledProcessError:
             return False
         else:
             return True
 
     # Start process
-    print(colored.green('[*] Do you want to initialize a virtual environment? '
-                        '(y/n): '), end="")
+    print(
+        colored.green("[*] Do you want to initialize a virtual environment? (y/n): "),
+        end="",
+    )
     choice = input()
 
-    if choice == 'y':
+    if choice == "y":
         try:
-            print(colored.green('[*] Enter a name for the virtual '
-                                'environment: '), end="")
+            print(
+                colored.green("[*] Enter a name for the virtual environment: "), end=""
+            )
             venv_name = input()
             command.append(join(path, venv_name))
             subprocess.check_output(command).decode("utf-8")
@@ -631,15 +628,14 @@ def venv_init(path, status, silent=False):
             logging.exception(e)
         else:
             print(colored.green("[*] Virtual environment setup complete"))
-            status['venv_created'] = True
-    elif choice == 'n':
-        print(colored.yellow('[>] Skipping virtual environment '
-                             'initialization'))
-        status['venv_created'] = True
+            status["venv_created"] = True
+    elif choice == "n":
+        print(colored.yellow("[>] Skipping virtual environment initialization"))
+        status["venv_created"] = True
     else:
         logging.error(colored.red(" Invalid choice"))
         print(colored.red("[!] Invalid choice"))
-        print(colored.yellow('[>] Skipping venv initialization'))
+        print(colored.yellow("[>] Skipping venv initialization"))
 
 
 def sphinx_init(path, author, version, status, silent=False):
@@ -657,55 +653,61 @@ def sphinx_init(path, author, version, status, silent=False):
 
     # Check if sphinx is available
     try:
-        command = ['sphinx-quickstart', '--version']
+        command = ["sphinx-quickstart", "--version"]
         out = subprocess.check_output(command).decode("utf-8")
-        if out.startswith('sphinx-quickstart'):
+        if out.startswith("sphinx-quickstart"):
             is_sphinx = True
-    except (subprocess.CalledProcessError, FileNotFoundError) as e:
-        logging.exception(colored.red("[!] Sphinx could not be detected "
-                                      "or executed."))
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        logging.exception(colored.red("[!] Sphinx could not be detected or executed."))
         print(colored.red("[!] Sphinx could not be detected or executed."))
-        print(colored.yellow('[>] Skipping sphinx-docs initialization'))
+        print(colored.yellow("[>] Skipping sphinx-docs initialization"))
 
     if not is_sphinx:
         return
 
     if silent:
-        command = ['sphinx-quickstart', '-q', '-p', path, '-a', author, '-v',
-                   version]
+        command = ["sphinx-quickstart", "-q", "-p", path, "-a", author, "-v", version]
         try:
-            subprocess.check_output(command).decode('utf-8')
+            subprocess.check_output(command).decode("utf-8")
         except subprocess.CalledProcessError:
             return False
         else:
             return True
 
     # Start process
-    print(colored.green('[*] Do you want to initialize Sphinx documentation? '
-                        '(y/n): '), end="")
+    print(
+        colored.green("[*] Do you want to initialize Sphinx documentation? (y/n): "),
+        end="",
+    )
     choice = input()
 
-    if choice == 'y':
+    if choice == "y":
         try:
-            command = ['sphinx-quickstart', '-q', '-p', path,
-                       '-a', author, '-v', version]
+            command = [
+                "sphinx-quickstart",
+                "-q",
+                "-p",
+                path,
+                "-a",
+                author,
+                "-v",
+                version,
+            ]
             subprocess.check_output(command, cwd=path).decode("utf-8")
         except subprocess.CalledProcessError as e:
             logging.exception(e)
             print(colored.red("[!] Sphinx build failed : {}".format(e)))
         else:
             print(colored.green("[*] Sphinx documentation setup complete"))
-            status['sphinx_created'] = True
-    elif choice == 'n':
-        print(colored.yellow('[>] Skipping Sphinx documentation '
-                             'initialization'))
-        status['sphinx_created'] = True
+            status["sphinx_created"] = True
+    elif choice == "n":
+        print(colored.yellow("[>] Skipping Sphinx documentation initialization"))
+        status["sphinx_created"] = True
     else:
         logging.error(colored.red(" Invalid choice"))
         print(colored.red("[!] Invalid choice"))
-        print(colored.yellow('[>] Skipping Sphinx documentation '
-                             'initialization'))
+        print(colored.yellow("[>] Skipping Sphinx documentation initialization"))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     print("Lib.py worked.")
