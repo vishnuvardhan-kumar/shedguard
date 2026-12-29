@@ -1,6 +1,22 @@
 # ShedGuard
 
-ShedGuard checks Python projects for unsafe settings, container defaults and unpinned dependencies. It runs from the command line, in Git hooks or in CI.
+ShedGuard is a command-line tool for building and reviewing Python services. It generates a working application, a Dockerfile and a security policy, then checks that the project still follows that policy as the code changes. You can also use it on an existing repository without replacing your application or build system.
+
+[Install](#install) · [Start a service](#try-it-on-a-new-service) · [Check an existing project](#existing-projects) · [Git hooks](#git-hooks) · [Contribute](AGENTS.md)
+
+## What can I use it for?
+
+| Goal | Start here | What happens |
+| --- | --- | --- |
+| Start a new API, worker or CLI | `shedguard init weather-api --template fastapi` | Creates a project with an entry point, dependency inputs, a non-root container and a GitHub Actions workflow. |
+| Review a service you already run | `shedguard adopt` then `shedguard scan --builtin` | Adds a policy and checks for literal debug settings, wildcard hosts, unsafe Docker defaults and missing dependency hashes. |
+| Check the exact contents of a commit | `shedguard scan --staged --builtin` | Reads the Git index, including partially staged files. Your working copy stays untouched. |
+| Block regressions in CI | `shedguard verify` | Compares findings with a reviewed baseline and returns a nonzero status for new blocking violations. |
+| Inventory pinned dependencies | `shedguard sbom` | Emits a CycloneDX JSON inventory from `requirements.lock`. |
+
+The [built-in rules](shedguard/checks.py) run locally. Enable Bandit for Python security checks, Gitleaks for secret detection and pip-audit for known dependency advisories. Static checks can't tell you which environment variables, permissions or network controls a deployed service actually uses.
+
+## A bug that only exists in Git
 
 Suppose you stage `DEBUG = True`, fix it in your editor and forget to run `git add` again. A scan of the working directory passes. The commit still contains the bug.
 
@@ -13,13 +29,15 @@ block     high     PY001 settings.py:1 Disable production debug mode
 
 The pre-commit hook reads the Git index. You can keep editing without stashing your work.
 
-[Install](#install) · [Existing projects](#existing-projects) · [Git hooks](#git-hooks) · [Migrating from Alacrity](MIGRATION.md)
+Upgrading from Alacrity? Follow the [migration guide](MIGRATION.md).
 
 ## Install
 
-ShedGuard runs on Python 3.10 or newer. For the container example below, use Python 3.12 on Linux. From the root of this checkout, create a separate environment for the verifier.
+ShedGuard runs on Python 3.10 or newer. For the container example below, use Python 3.12 on Linux. Clone the repository and create a separate environment for the verifier.
 
 ```sh
+git clone https://github.com/vishnuvardhan-kumar/shedguard.git
+cd shedguard
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[scan]" uv
@@ -27,7 +45,7 @@ python -m pip install -e ".[scan]" uv
 
 In PowerShell, activate with `.venv\Scripts\Activate.ps1`. The `scan` extra installs [Bandit](https://bandit.readthedocs.io/) and [pip-audit](https://github.com/pypa/pip-audit). Install [Gitleaks](https://github.com/gitleaks/gitleaks) separately and put it on your `PATH`. The hooks have been tested with Gitleaks 8.24.2.
 
-For a first look, `shedguard scan --builtin` works without any of the three scanners.
+Keep the verifier environment active and move to an empty directory outside this checkout. The built-in check needs only the verifier and the project policy. The starter includes that policy.
 
 ## Try it on a new service
 
@@ -63,6 +81,20 @@ shedguard scan --staged --builtin
 Compare `git diff` with `git diff --cached`. Stage the fix with `git add settings.py` and rerun the second scan.
 
 </details>
+
+### Run the generated API
+
+Install the locked packages in a separate application environment. From `weather-api/` run the following on the same target platform used to resolve the lock.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --require-hashes --no-deps -r requirements.lock
+python -m pip check
+uvicorn service:app --host 127.0.0.1
+```
+
+Open [the health endpoint](http://127.0.0.1:8000/healthz). Expect `{"status":"ok"}`. Stop the server with Ctrl+C, deactivate the application environment and reactivate the verifier before scanning. For CI, set `POLICY_WHEEL_URL` and `POLICY_WHEEL_SHA256` to the location and digest of your approved verifier wheel.
 
 ### Other starters
 
